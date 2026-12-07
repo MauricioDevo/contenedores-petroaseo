@@ -114,6 +114,22 @@ const SLA_DICT = {
     "expired": { text: "Vencido", color: "var(--status-retained)", badgeClass: "badge-sla-expired" }
 };
 
+const CONTAINER_CODE_REGEX = /^(A|B|C|D|A[1-6]|B[1-3]|D[1-3])-([1-9]|[1-9][0-9]|100)$/i;
+
+/**
+ * Normalizes and validates a container code string. Returns null if invalid.
+ */
+function parseContainerCode(rawCode) {
+    const normalized = (rawCode || "").trim().toUpperCase().replace(/\s+/g, "");
+    if (!CONTAINER_CODE_REGEX.test(normalized)) return null;
+    const [pavilion, numStr] = normalized.split("-");
+    return {
+        id: normalized,
+        pavilion,
+        number: parseInt(numStr, 10)
+    };
+}
+
 // Helper: Generar fechas relativas para que la data de prueba sea dinámica y real
 function getOffsetDateString(offsetDays) {
     const d = new Date();
@@ -613,7 +629,7 @@ function renderBatchForm() {
                         <label>Código de Contenedor <span class="required">*</span></label>
                         <div class="input-icon-wrapper">
                             <i data-lucide="tag"></i>
-                            <input type="text" class="input-row-id" data-index="${i}" placeholder="Ej: A1-5 o B-20" value="${item.id}" ${editingReportId !== null ? 'disabled' : ''} required>
+                            <input type="text" class="input-row-id" data-index="${i}" placeholder="Ej: A1-5 o B-20" value="${item.id}" ${(editingReportId !== null && currentUserRole !== 'admin') ? 'disabled' : ''} required>
                         </div>
                         <span class="error-message err-row-id">Código inválido.</span>
                     </div>
@@ -1093,8 +1109,15 @@ function renderMonitoringPanel() {
             <tr class="status-row-bg val-${currentStatusVal}">
                 <!-- 1. Contenedor -->
                 <td style="font-weight: 700; color: var(--text-primary); font-size: 14px;">
-                    <span>${c.id}</span>
-                    ${urgentAlertHtml}
+                    <div class="status-container-code-cell">
+                        <span>${c.id}</span>
+                        ${urgentAlertHtml}
+                        ${currentUserRole === "admin" ? `
+                        <button type="button" class="btn-inline-edit-code no-export-img" onclick="openEditCodeModal('${c.reportId}')" title="Editar código">
+                            <i data-lucide="pencil"></i>
+                        </button>
+                        ` : ""}
+                    </div>
                 </td>
                 <!-- 2. Tipo -->
                 <td><span class="badge ${typeMeta.badgeClass}">${typeMeta.text}</span></td>
@@ -1127,14 +1150,20 @@ function renderMonitoringPanel() {
                 <!-- 10. Estado Operativo -->
                 <td class="status-cell-bg val-${currentStatusVal}">
                     ${currentUserRole === "admin" ? `
-                    <div class="status-select-wrapper">
-                        <select class="status-select val-${currentStatusVal}" onchange="changeContainerAdminStatus('${c.reportId}', this.value)">
-                            <option value="pendiente" ${currentStatusVal === "pendiente" ? "selected" : ""}>1. Reportado (Blanco)</option>
-                            <option value="en-reparacion" ${currentStatusVal === "en-reparacion" ? "selected" : ""}>2. En Reparación (Naranja)</option>
-                            <option value="listo" ${currentStatusVal === "listo" ? "selected" : ""}>3. Reparado (Verde)</option>
-                            <option value="presentado" ${currentStatusVal === "presentado" ? "selected" : ""}>4. Presentado (Azul - Culminado)</option>
-                            <option value="no-encadenado" ${currentStatusVal === "no-encadenado" ? "selected" : ""}>Alerta: No Encadenado (Rojo)</option>
-                        </select>
+                    <div style="display: flex; flex-direction: column; gap: 6px; align-items: stretch;">
+                        <div class="status-select-wrapper">
+                            <select class="status-select val-${currentStatusVal}" onchange="changeContainerAdminStatus('${c.reportId}', this.value)">
+                                <option value="pendiente" ${currentStatusVal === "pendiente" ? "selected" : ""}>1. Reportado (Blanco)</option>
+                                <option value="en-reparacion" ${currentStatusVal === "en-reparacion" ? "selected" : ""}>2. En Reparación (Naranja)</option>
+                                <option value="listo" ${currentStatusVal === "listo" ? "selected" : ""}>3. Reparado (Verde)</option>
+                                <option value="presentado" ${currentStatusVal === "presentado" ? "selected" : ""}>4. Presentado (Azul - Culminado)</option>
+                                <option value="no-encadenado" ${currentStatusVal === "no-encadenado" ? "selected" : ""}>Alerta: No Encadenado (Rojo)</option>
+                            </select>
+                        </div>
+                        <button type="button" class="btn-status-edit-record no-export-img" onclick="editContainer('${c.reportId}')" title="Editar todos los datos del reporte">
+                            <i data-lucide="edit-3"></i>
+                            <span>Editar registro</span>
+                        </button>
                     </div>
                     ` : `
                     <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start;">
@@ -1507,8 +1536,11 @@ reportForm.addEventListener("submit", (e) => {
             
             if (existingIdx > -1) {
                 // EDITAR REGISTRO EXISTENTE
-                const prevChained = containers[existingIdx].chained;
+                const prevId = containers[existingIdx].id;
                 
+                containers[existingIdx].id = id;
+                containers[existingIdx].pavilion = pavilion;
+                containers[existingIdx].number = number;
                 containers[existingIdx].supervisor = supervisor;
                 containers[existingIdx].reportDate = reportDate;
                 containers[existingIdx].inspector = inspector;
@@ -1522,10 +1554,11 @@ reportForm.addEventListener("submit", (e) => {
                 if (item.photoInspector) containers[existingIdx].photoInspector = item.photoInspector;
                 if (item.photoContainer) containers[existingIdx].photoContainer = item.photoContainer;
                 
+                const codeNote = prevId !== id ? ` Código corregido de ${prevId} a ${id}.` : "";
                 containers[existingIdx].history.push({
                     timestamp: timestamp,
                     status: getSlaInfo(reportDate).key,
-                    notes: `Registro modificado por supervisor. Encadenado: ${item.chained}. Obs: ${item.notes}`
+                    notes: `Registro modificado.${codeNote} Encadenado: ${item.chained}. Obs: ${item.notes}`
                 });
             } else {
                 // NUEVO REGISTRO EN EL LOTE
@@ -1561,6 +1594,10 @@ reportForm.addEventListener("submit", (e) => {
 
         // 1. Guardar localmente de inmediato y enviar sincronización a Supabase en segundo plano
         saveData().catch(err => console.error("Error al guardar en Supabase:", err));
+        updateDashboardMetrics();
+        renderMonitoringPanel();
+        renderHistoryTable();
+        if (typeof renderTallerModule === "function") renderTallerModule();
         
         // 2. Compilar Reporte para WhatsApp
         const dateObj = new Date(reportDate + "T00:00:00");
@@ -1645,7 +1682,6 @@ function validateForm() {
     let isValid = validateHeader();
     
     // Validar Contenedores del Lote
-    const containerRegex = /^(A|B|C|D|A[1-6]|B[1-3]|D[1-3])-([1-9]|[1-9][0-9]|100)$/i;
     const usedIdsInBatch = new Set();
     
     currentBatch.forEach((item, i) => {
@@ -1665,7 +1701,7 @@ function validateForm() {
             errId.textContent = "El código es obligatorio.";
             errId.style.display = "block";
             isValid = false;
-        } else if (!containerRegex.test(rawId)) {
+        } else if (!CONTAINER_CODE_REGEX.test(rawId)) {
             grpId.classList.add("invalid");
             errId.textContent = "Formato inválido (Ej: A1-5, B-20) con número del 1 al 100.";
             errId.style.display = "block";
@@ -2562,6 +2598,14 @@ window.downloadTableImage = function() {
     showToast("Generando captura en HD de la tabla de status...", "info");
 
     const originalStyle = tableContainer.getAttribute("style") || "";
+    const noExportEls = Array.from(tableContainer.querySelectorAll(".no-export-img"));
+    const prevDisplays = noExportEls.map(el => el.style.display);
+    noExportEls.forEach(el => { el.style.display = "none"; });
+
+    const restoreAfterExport = () => {
+        tableContainer.setAttribute("style", originalStyle);
+        noExportEls.forEach((el, idx) => { el.style.display = prevDisplays[idx]; });
+    };
     
     // Configurar temporalmente para capturar el 100% del ancho del elemento sin recortes
     tableContainer.style.overflow = "visible";
@@ -2576,7 +2620,7 @@ window.downloadTableImage = function() {
         useCORS: true,
         logging: false
     }).then(canvas => {
-        tableContainer.setAttribute("style", originalStyle);
+        restoreAfterExport();
         
         const link = document.createElement("a");
         link.download = `reporte_tabla_status_${new Date().toISOString().split('T')[0]}.png`;
@@ -2586,7 +2630,7 @@ window.downloadTableImage = function() {
         showToast("Captura de imagen descargada con éxito.", "success");
     }).catch(err => {
         console.error("Error al exportar a imagen:", err);
-        tableContainer.setAttribute("style", originalStyle);
+        restoreAfterExport();
         showToast("No se pudo generar la imagen de la tabla.", "error");
     });
 };
@@ -2828,6 +2872,7 @@ window.switchUserRole = function(role, userObj = null) {
     }
 
     if (window.lucide) window.lucide.createIcons();
+    renderMonitoringPanel();
     renderHistoryTable();
 };
 
@@ -3374,9 +3419,108 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
     }
 
+    // Modal Editar Código desde Status General (Admin)
+    const editCodeModal = document.getElementById("edit-code-modal");
+    const editCodeForm = document.getElementById("edit-code-form");
+    const btnCloseEditCode = document.getElementById("btn-close-edit-code-modal");
+    const btnCancelEditCode = document.getElementById("btn-cancel-edit-code");
+
+    if (btnCloseEditCode) btnCloseEditCode.addEventListener("click", window.closeEditCodeModal);
+    if (btnCancelEditCode) btnCancelEditCode.addEventListener("click", window.closeEditCodeModal);
+    if (editCodeModal) {
+        editCodeModal.addEventListener("click", (e) => {
+            if (e.target === editCodeModal) window.closeEditCodeModal();
+        });
+    }
+
+    if (editCodeForm) {
+        editCodeForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            if (currentUserRole !== "admin") return;
+
+            const reportId = document.getElementById("edit-code-report-id").value;
+            const codeInput = document.getElementById("input-edit-container-code");
+            const errEl = document.getElementById("err-edit-container-code");
+            const parsed = parseContainerCode(codeInput.value);
+
+            if (!parsed) {
+                if (errEl) errEl.style.display = "block";
+                codeInput.focus();
+                return;
+            }
+            if (errEl) errEl.style.display = "none";
+
+            const idx = containers.findIndex(c => c.reportId === reportId);
+            if (idx === -1) return;
+
+            const prevId = containers[idx].id;
+            if (prevId === parsed.id) {
+                window.closeEditCodeModal();
+                return;
+            }
+
+            const timestamp = new Date().toISOString();
+            const adminName = currentAuthUser ? currentAuthUser.fullName : "Administrador";
+
+            containers[idx].id = parsed.id;
+            containers[idx].pavilion = parsed.pavilion;
+            containers[idx].number = parsed.number;
+            containers[idx].updatedAt = timestamp;
+            containers[idx].history.push({
+                timestamp,
+                status: getSlaInfo(containers[idx].reportDate).key,
+                notes: `Código corregido de ${prevId} a ${parsed.id} por ${adminName} desde Status General.`
+            });
+
+            await saveData();
+            window.closeEditCodeModal();
+            renderMonitoringPanel();
+            renderHistoryTable();
+            if (typeof renderTallerModule === "function") renderTallerModule();
+            if (typeof window.renderDashboard === "function") window.renderDashboard();
+            showToast(`Código actualizado de ${prevId} a ${parsed.id}.`, "success");
+        });
+    }
+
     updateDashboardMetrics();
     lucide.createIcons();
 });
+
+window.openEditCodeModal = function(reportId) {
+    if (currentUserRole !== "admin") {
+        showToast("Solo el administrador puede editar códigos.", "error");
+        return;
+    }
+    const container = containers.find(c => c.reportId === reportId);
+    if (!container) return;
+
+    const modal = document.getElementById("edit-code-modal");
+    const reportIdInput = document.getElementById("edit-code-report-id");
+    const currentBadge = document.getElementById("edit-code-current-badge");
+    const codeInput = document.getElementById("input-edit-container-code");
+    const errEl = document.getElementById("err-edit-container-code");
+
+    if (reportIdInput) reportIdInput.value = reportId;
+    if (currentBadge) currentBadge.textContent = container.id;
+    if (codeInput) codeInput.value = container.id;
+    if (errEl) errEl.style.display = "none";
+
+    if (modal) {
+        modal.classList.add("open");
+        if (window.lucide) window.lucide.createIcons();
+        setTimeout(() => {
+            if (codeInput) {
+                codeInput.focus();
+                codeInput.select();
+            }
+        }, 50);
+    }
+};
+
+window.closeEditCodeModal = function() {
+    const modal = document.getElementById("edit-code-modal");
+    if (modal) modal.classList.remove("open");
+};
 
 window.appendQuickTag = function(text) {
     const textarea = document.getElementById("repair-notes-text");
