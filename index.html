@@ -45,12 +45,6 @@
                         </button>
                     </li>
                     <li>
-                        <button class="nav-btn" data-target="modulo-taller" id="btn-modulo-taller">
-                            <i data-lucide="wrench"></i>
-                            <span>Área de Reparaciones</span>
-                        </button>
-                    </li>
-                    <li>
                         <button class="nav-btn" data-target="gestion-usuarios" id="btn-gestion-usuarios">
                             <i data-lucide="users"></i>
                             <span>Gestión de Cuentas</span>
@@ -478,53 +472,6 @@
                     </div>
                 </section>
 
-                <!-- SECCIÓN: MÓDULO DEL ÁREA DE REPARACIONES (TALLER) -->
-                <section id="view-modulo-taller" class="app-view">
-                    <div class="card shadow-sm mb-4">
-                        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-                            <div>
-                                <h3><i data-lucide="wrench" style="color: var(--primary); vertical-align: middle; margin-right: 8px;"></i>Gestión de Reparaciones en Taller</h3>
-                                <p>Control técnico de contenedores dañados, asignación de trabajos y registro de evidencias de reparación.</p>
-                            </div>
-                            <div class="monitoring-tabs" style="margin-bottom: 0;">
-                                <button class="tab-btn active" data-taller-tab="pendientes" onclick="switchTallerTab('pendientes')">
-                                    <span>Por Reparar</span>
-                                    <span class="tab-badge" id="count-taller-pendientes">0</span>
-                                </button>
-                                <button class="tab-btn" data-taller-tab="urgentes" onclick="switchTallerTab('urgentes')">
-                                    <span>🔥 Prioridad / SLA</span>
-                                    <span class="tab-badge" id="count-taller-urgentes" style="background-color: var(--status-retained); color: white;">0</span>
-                                </button>
-                                <button class="tab-btn" data-taller-tab="en-proceso" onclick="switchTallerTab('en-proceso')">
-                                    <span>En Reparación</span>
-                                    <span class="tab-badge" id="count-taller-proceso">0</span>
-                                </button>
-                                <button class="tab-btn" data-taller-tab="finalizadas" onclick="switchTallerTab('finalizadas')">
-                                    <span>Reparaciones Finalizadas</span>
-                                    <span class="tab-badge" id="count-taller-finalizadas">0</span>
-                                </button>
-                            </div>
-                        </div>
-                        <div class="card-body">
-                            <div class="search-filter-wrapper mb-3" style="display: flex; gap: 12px; align-items: center;">
-                                <div class="search-box" style="flex: 1;">
-                                    <i data-lucide="search"></i>
-                                    <input type="text" id="search-taller-input" placeholder="Buscar por código de contenedor, supervisor o notas..." style="width: 100%;">
-                                </div>
-                            </div>
-
-                            <div class="taller-cards-grid" id="taller-cards-container">
-                                <!-- Cargado dinámicamente por JS en forma de tarjetas modernas -->
-                            </div>
-                            <div class="table-empty-state" id="taller-empty-state" style="display: none; padding: 40px; text-align: center;">
-                                <i data-lucide="check-circle" style="width: 36px; height: 36px; color: var(--status-transit); margin-bottom: 12px;"></i>
-                                <h4>No hay solicitudes de reparación pendientes en esta categoría</h4>
-                                <p style="font-size: 13px; color: var(--text-muted);">Los contenedores reportados aparecerán aquí para la gestión del personal de taller.</p>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
                 <!-- SECCIÓN: GESTIÓN DE USUARIOS Y ACCESOS (ADMIN) -->
                 <section id="view-gestion-usuarios" class="app-view">
                     <div class="card shadow-sm">
@@ -699,13 +646,13 @@
             <form id="admin-login-form">
                 <div class="modal-body" style="padding: 24px 20px;">
                     <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 16px;">
-                        Ingrese sus credenciales asignadas (Administrador o Área de Reparación de Taller):
+                        Ingrese sus credenciales asignadas para acceder al sistema:
                     </p>
                     <div class="form-group" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;">
                         <label for="admin-username" style="font-size: 13px; font-weight: 500; color: var(--text-secondary);">Usuario / Identificador *</label>
                         <div class="input-icon-wrapper">
                             <i data-lucide="user"></i>
-                            <input type="text" id="admin-username" placeholder="Ej: admin o taller1" required style="padding-left: 42px;">
+                            <input type="text" id="admin-username" placeholder="Ej: admin" required style="padding-left: 42px;">
                         </div>
                     </div>
                     <div class="form-group" style="display: flex; flex-direction: column; gap: 8px;">
@@ -741,16 +688,16 @@
                 <div class="modal-body" style="padding: 24px 20px;">
                     <div class="form-group mb-3">
                         <label for="user-fullname" style="font-size: 13px; font-weight: 500; color: var(--text-secondary);">Nombre Completo *</label>
-                        <input type="text" id="user-fullname" placeholder="Ej. Juan Pérez (Taller)" required style="width: 100%;">
+                        <input type="text" id="user-fullname" placeholder="Ej. Juan Pérez" required style="width: 100%;">
                     </div>
                     <div class="form-group mb-3">
                         <label for="user-username" style="font-size: 13px; font-weight: 500; color: var(--text-secondary);">Nombre de Usuario *</label>
-                        <input type="text" id="user-username" placeholder="Ej. jperez o taller1" required style="width: 100%;">
+                        <input type="text" id="user-username" placeholder="Ej. jperez" required style="width: 100%;">
                     </div>
                     <div class="form-group mb-3">
                         <label for="user-role" style="font-size: 13px; font-weight: 500; color: var(--text-secondary);">Rol del Sistema *</label>
                         <select id="user-role" required style="width: 100%;">
-                            <option value="taller">Área de Reparación / Taller</option>
+                            <option value="supervisor">Supervisor de Planta</option>
                             <option value="admin">Administrador General de Planta</option>
                         </select>
                     </div>
@@ -767,84 +714,6 @@
                 <div class="modal-footer" style="display: flex; gap: 12px; justify-content: flex-end;">
                     <button type="button" class="btn btn-secondary" id="btn-cancel-user-modal">Cancelar</button>
                     <button type="submit" class="btn btn-primary">Guardar Usuario</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- MODAL REGISTRO DE REPARACIÓN (TALLER) -->
-    <div class="modal-backdrop" id="repair-action-modal" style="z-index: 240;">
-        <div class="modal-card" style="max-width: 500px;">
-            <div class="modal-header">
-                <h3><i data-lucide="wrench" style="color: var(--primary); vertical-align: middle; margin-right: 8px;"></i>Registro Técnico de Reparación</h3>
-                <button class="btn-close-modal" id="btn-close-repair-modal">
-                    <i data-lucide="x"></i>
-                </button>
-            </div>
-            <form id="repair-action-form">
-                <input type="hidden" id="repair-report-id" value="">
-                <div class="modal-body" style="padding: 24px 20px;">
-                    <div style="background-color: var(--bg-body); padding: 12px 16px; border-radius: var(--border-radius-md); border: 1px solid var(--border-color); margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;">
-                        <div>
-                            <span style="font-size: 12px; color: var(--text-muted); display: block;">Contenedor a Reparar</span>
-                            <span id="repair-modal-container-code" style="font-size: 16px; font-weight: 700; color: var(--text-primary);">-</span>
-                        </div>
-                        <span class="badge badge-type-organicos" id="repair-modal-type-badge">Orgánicos</span>
-                    </div>
-
-                    <div class="form-group mb-3">
-                        <label style="font-size: 13px; font-weight: 600; color: var(--text-primary); display: block; margin-bottom: 8px;">Nuevo Estado Técnico *</label>
-                        <div class="repair-status-segmented-control">
-                            <label class="segmented-option val-en-reparacion">
-                                <input type="radio" name="repair_status" value="en-reparacion" required checked>
-                                <div class="segmented-card">
-                                    <i data-lucide="wrench"></i>
-                                    <span>En Reparación</span>
-                                </div>
-                            </label>
-                            <label class="segmented-option val-listo">
-                                <input type="radio" name="repair_status" value="listo" required>
-                                <div class="segmented-card">
-                                    <i data-lucide="check-circle-2"></i>
-                                    <span>Listo / Reparado</span>
-                                </div>
-                            </label>
-                        </div>
-                    </div>
-
-                    <div class="form-group mb-3" style="border-top: 1px solid var(--border-color); padding-top: 16px; margin-top: 16px;">
-                        <label for="repair-notes-text" style="font-size: 13px; font-weight: 600; color: var(--text-primary); display: block; margin-bottom: 8px;">Detalle Técnico de Trabajo Realizado *</label>
-                        <textarea id="repair-notes-text" placeholder="Ej. Se cambió la rueda izquierda, soldado de bisagras y lubricado de eje." required style="width: 100%; height: 80px; resize: none; padding: 10px;"></textarea>
-                        
-                        <div style="margin-top: 8px;">
-                            <span style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 6px;">Acciones rápidas (Toque para agregar):</span>
-                            <div class="quick-tags-container">
-                                <button type="button" class="quick-tag-btn" onclick="appendQuickTag('Cambio de ruedas')">Cambio de ruedas</button>
-                                <button type="button" class="quick-tag-btn" onclick="appendQuickTag('Soldadura de bisagras')">Soldadura de bisagras</button>
-                                <button type="button" class="quick-tag-btn" onclick="appendQuickTag('Lubricación de ejes')">Lubricación de ejes</button>
-                                <button type="button" class="quick-tag-btn" onclick="appendQuickTag('Pintura y retoque')">Pintura y retoque</button>
-                                <button type="button" class="quick-tag-btn" onclick="appendQuickTag('Lavado y desinfección')">Lavado y desinfección</button>
-                                <button type="button" class="quick-tag-btn" onclick="appendQuickTag('Tapa reparada')">Tapa reparada</button>
-                                <button type="button" class="quick-tag-btn" onclick="appendQuickTag('Cambio de pasadores')">Cambio de pasadores</button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label style="font-size: 13px; font-weight: 500; color: var(--text-secondary); display: block; margin-bottom: 8px;">Foto de Evidencia de Reparación (Opcional)</label>
-                        <input type="file" id="repair-photo-input" accept="image/*" style="display: none;">
-                        <button type="button" class="btn btn-secondary" id="btn-trigger-repair-photo" style="display: flex; align-items: center; gap: 8px; width: 100%; justify-content: center;">
-                            <i data-lucide="camera"></i>
-                            <span id="repair-photo-label">Tomar / Cargar Foto de Reparación</span>
-                        </button>
-                        <div id="repair-photo-preview-container" style="display: none; margin-top: 12px; text-align: center;">
-                            <img id="repair-photo-img-preview" src="" alt="Evidencia Reparación" style="max-height: 120px; border-radius: var(--border-radius-sm); border: 1px solid var(--border-color);">
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer" style="display: flex; gap: 12px; justify-content: flex-end;">
-                    <button type="button" class="btn btn-secondary" id="btn-close-repair-modal-footer">Cancelar</button>
-                    <button type="submit" class="btn btn-primary">Actualizar Reparación</button>
                 </div>
             </form>
         </div>

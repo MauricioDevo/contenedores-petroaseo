@@ -426,11 +426,7 @@ function setupNavigation() {
             title: "Status General", 
             subtitle: "Resumen ejecutivo y estadísticas de cumplimiento de SLA en planta" 
         },
-        "modulo-taller": {
-            title: "Área de Reparaciones",
-            subtitle: "Gestión técnica de mantenimiento, reparación de contenedores y evidencia"
-        },
-        "gestion-usuarios": {
+        "gestion-usuarios": { 
             title: "Gestión de Cuentas",
             subtitle: "Administración de usuarios, asignación de roles y accesos al sistema"
         },
@@ -449,11 +445,8 @@ function setupNavigation() {
         if (currentUserRole !== "admin" && targetViewId === "gestion-usuarios") {
             targetViewId = "reporte-contenedor";
         }
-        if (currentUserRole !== "admin" && currentUserRole !== "taller" && targetViewId === "modulo-taller") {
-            targetViewId = "reporte-contenedor";
-        }
         if (currentUserRole !== "admin" && targetViewId === "dashboard") {
-            targetViewId = currentUserRole === "taller" ? "modulo-taller" : "reporte-contenedor";
+            targetViewId = "reporte-contenedor";
         }
 
         // Reiniciar formulario si salimos de él sin guardar
@@ -487,8 +480,6 @@ function setupNavigation() {
                 mobileTitle.textContent = "REGISTRO";
             } else if (targetViewId === "status-general") {
                 mobileTitle.textContent = "ESTATUS";
-            } else if (targetViewId === "modulo-taller") {
-                mobileTitle.textContent = "TALLER";
             } else if (targetViewId === "gestion-usuarios") {
                 mobileTitle.textContent = "USUARIOS";
             } else if (targetViewId === "historial-contenedores") {
@@ -507,8 +498,6 @@ function setupNavigation() {
         // Actualizar datos según la vista
         if (targetViewId === "status-general") {
             updateDashboardMetrics();
-        } else if (targetViewId === "modulo-taller") {
-            renderTallerModule();
         } else if (targetViewId === "gestion-usuarios") {
             renderUsersTable();
         } else if (targetViewId === "historial-contenedores") {
@@ -1597,7 +1586,6 @@ reportForm.addEventListener("submit", (e) => {
         updateDashboardMetrics();
         renderMonitoringPanel();
         renderHistoryTable();
-        if (typeof renderTallerModule === "function") renderTallerModule();
         
         // 2. Compilar Reporte para WhatsApp
         const dateObj = new Date(reportDate + "T00:00:00");
@@ -2141,7 +2129,6 @@ window.confirmDeleteContainer = function(reportId) {
         closeModal();
         renderMonitoringPanel();
         renderHistoryTable();
-        if (typeof renderTallerModule === "function") renderTallerModule();
         if (typeof window.renderDashboard === "function") window.renderDashboard();
         showToast(`Reporte ${label} eliminado satisfactoriamente.`, "warning");
     }
@@ -2182,13 +2169,11 @@ function showToast(message, type = "success") {
 }
 
 // ==========================================================================
-// GESTIÓN DE USUARIOS Y AUTENTICACIÓN MULTI-ROL (ADMIN / TALLER / GUEST)
+// GESTIÓN DE USUARIOS Y AUTENTICACIÓN MULTI-ROL (ADMIN / SUPERVISOR)
 // ==========================================================================
 
 let appUsers = [];
 let currentAuthUser = null;
-let currentTallerTab = "todas";
-let activeRepairPhotoBase64 = null;
 
 const DEFAULT_USERS = [
     {
@@ -2197,15 +2182,6 @@ const DEFAULT_USERS = [
         fullName: "Administrador de Planta",
         role: "admin",
         passwordHash: "admin123",
-        isActive: true,
-        createdAt: "2026-07-01T00:00:00.000Z"
-    },
-    {
-        id: "usr-taller-default",
-        username: "taller1",
-        fullName: "Área de Reparaciones (Taller)",
-        role: "taller",
-        passwordHash: "taller123",
         isActive: true,
         createdAt: "2026-07-01T00:00:00.000Z"
     }
@@ -2299,7 +2275,7 @@ window.renderUsersTable = function() {
     tbody.innerHTML = appUsers.map(u => {
         const roleBadge = u.role === "admin"
             ? `<span class="badge" style="background-color: rgba(99, 102, 241, 0.15); color: #818cf8; border: 1px solid rgba(99, 102, 241, 0.3);">Administrador</span>`
-            : `<span class="badge" style="background-color: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3);">Taller / Reparaciones</span>`;
+            : `<span class="badge" style="background-color: rgba(22, 163, 74, 0.12); color: #15803d; border: 1px solid rgba(22, 163, 74, 0.3);">Supervisor de Planta</span>`;
 
         const statusBadge = u.isActive
             ? `<span class="badge badge-sla-on-time">Activo</span>`
@@ -2335,7 +2311,7 @@ window.openCreateUserModal = function() {
     document.getElementById("editing-user-id").value = "";
     document.getElementById("user-fullname").value = "";
     document.getElementById("user-username").value = "";
-    document.getElementById("user-role").value = "taller";
+    document.getElementById("user-role").value = "supervisor";
     document.getElementById("user-password").value = "";
     document.getElementById("user-password").required = true;
     document.getElementById("user-active").checked = true;
@@ -2372,218 +2348,6 @@ window.toggleUserStatus = async function(userId) {
     await saveAppUserToDB(u);
     renderUsersTable();
     showToast(`Cuenta ${u.username} ${u.isActive ? 'activada' : 'desactivada'} correctamente.`, "info");
-};
-
-// ==========================================================================
-// MÓDULO DE TALLER / ÁREA DE REPARACIONES
-// ==========================================================================
-
-window.switchTallerTab = function(tab) {
-    currentTallerTab = tab;
-    
-    const buttons = document.querySelectorAll("[data-taller-tab]");
-    buttons.forEach(btn => {
-        if (btn.getAttribute("data-taller-tab") === tab) {
-            btn.classList.add("active");
-        } else {
-            btn.classList.remove("active");
-        }
-    });
-
-    renderTallerModule();
-};
-
-window.renderTallerModule = function() {
-    const cardsContainer = document.getElementById("taller-cards-container");
-    const emptyState = document.getElementById("taller-empty-state");
-    const searchInput = document.getElementById("search-taller-input");
-    const query = searchInput ? searchInput.value.trim().toLowerCase() : "";
-
-    if (!cardsContainer) return;
-
-    // Conteo para las pestañas de taller
-    const pendingContainers = containers.filter(c => c.statusAdmin === "pendiente" || c.statusAdmin === "no-encadenado");
-    const procesoContainers = containers.filter(c => c.statusAdmin === "en-reparacion");
-    const urgentContainers = containers.filter(c => {
-        if (c.statusAdmin === "listo" || c.statusAdmin === "presentado") return false;
-        const sla = getSlaInfo(c.reportDate);
-        return sla.daysLeft <= 1 || sla.key === "expired";
-    });
-    const finishedContainers = containers.filter(c => c.statusAdmin === "listo" || c.statusAdmin === "presentado");
-
-    const elPendientes = document.getElementById("count-taller-pendientes");
-    const elUrgentes = document.getElementById("count-taller-urgentes");
-    const elProceso = document.getElementById("count-taller-proceso");
-    const elFinalizadas = document.getElementById("count-taller-finalizadas");
-
-    if (elPendientes) elPendientes.textContent = pendingContainers.length;
-    if (elUrgentes) elUrgentes.textContent = urgentContainers.length;
-    if (elProceso) elProceso.textContent = procesoContainers.length;
-    if (elFinalizadas) elFinalizadas.textContent = finishedContainers.length;
-
-    // Filtrar según pestaña seleccionada
-    let filtered = [];
-    if (currentTallerTab === "pendientes") {
-        filtered = containers.filter(c => c.statusAdmin === "pendiente" || c.statusAdmin === "no-encadenado" || c.statusAdmin === "en-reparacion");
-    } else if (currentTallerTab === "urgentes") {
-        filtered = urgentContainers;
-    } else if (currentTallerTab === "en-proceso") {
-        filtered = procesoContainers;
-    } else if (currentTallerTab === "finalizadas") {
-        filtered = finishedContainers;
-    }
-
-    // Filtrar por búsqueda
-    if (query) {
-        filtered = filtered.filter(c => 
-            c.id.toLowerCase().includes(query) ||
-            c.supervisor.toLowerCase().includes(query) ||
-            c.notes.toLowerCase().includes(query)
-        );
-    }
-
-    // Ordenar por prioridad (1. Urgencia SLA / Vencido, 2. En reparación, 3. Por Reparar, 4. Fecha más reciente)
-    filtered.sort((a, b) => {
-        const slaA = getSlaInfo(a.reportDate);
-        const slaB = getSlaInfo(b.reportDate);
-        
-        const rankA = (slaA.daysLeft <= 1 || slaA.key === 'expired') ? 1 : (a.statusAdmin === 'en-reparacion' ? 2 : 3);
-        const rankB = (slaB.daysLeft <= 1 || slaB.key === 'expired') ? 1 : (b.statusAdmin === 'en-reparacion' ? 2 : 3);
-        
-        if (rankA !== rankB) return rankA - rankB;
-        return new Date(b.reportDate) - new Date(a.reportDate);
-    });
-
-    if (filtered.length === 0) {
-        cardsContainer.innerHTML = "";
-        if (emptyState) emptyState.style.display = "block";
-        return;
-    }
-
-    if (emptyState) emptyState.style.display = "none";
-
-    cardsContainer.innerHTML = filtered.map(c => {
-        const typeMeta = TYPE_DICT[c.type] || { text: "Otro", badgeClass: "" };
-        const sla = getSlaInfo(c.reportDate);
-        const statusMeta = {
-            "pendiente": { text: "1. Reportado", badgeClass: "badge-sla-pending" },
-            "en-reparacion": { text: "2. En Reparación", badgeClass: "badge-sla-warning" },
-            "listo": { text: "3. Reparado", badgeClass: "badge-sla-on-time" },
-            "presentado": { text: "4. Presentado (Culminado)", badgeClass: "badge-sla-on-time" },
-            "no-encadenado": { text: "Alerta: No Encadenado", badgeClass: "badge-sla-expired" }
-        }[c.statusAdmin] || { text: c.statusAdmin, badgeClass: "" };
-
-        const dateObj = new Date(c.reportDate + "T00:00:00");
-        const dateFormatted = dateObj.toLocaleDateString("es-MX", { day: "2-digit", month: "2-digit", year: "numeric" });
-
-        const isUrgent = (sla.daysLeft <= 1 && c.statusAdmin !== "listo" && c.statusAdmin !== "presentado");
-        const urgentBadge = isUrgent ? `<span class="badge badge-sla-expired" style="font-size: 10px; padding: 2px 6px; animation: pulse-retained 1.5s infinite;">🔥 URGENTE (${sla.text})</span>` : "";
-
-        // Determinación de la clase de acento para la tarjeta
-        let accentClass = "accent-status-pending";
-        if (isUrgent) {
-            accentClass = "accent-priority-urgent";
-        } else if (c.statusAdmin === "en-reparacion") {
-            accentClass = "accent-status-repairing";
-        } else if (c.statusAdmin === "listo" || c.statusAdmin === "presentado") {
-            accentClass = "accent-status-resolved";
-        }
-
-        return `
-            <div class="taller-card ${accentClass}">
-                <div class="taller-card-inner">
-                    <div class="taller-card-header">
-                        <div class="card-id-wrapper">
-                            <span class="card-id">${c.id}</span>
-                            ${urgentBadge}
-                        </div>
-                        <div class="card-type-wrapper">
-                            <span class="badge ${typeMeta.badgeClass}">${typeMeta.text}</span>
-                        </div>
-                    </div>
-                    
-                    <div class="taller-card-body">
-                        <div class="taller-card-info-row">
-                            <span class="info-label"><i data-lucide="package" style="width: 14px; height: 14px;"></i> Capacidad:</span>
-                            <span class="info-value">${c.capacity}</span>
-                        </div>
-                        <div class="taller-card-info-row">
-                            <span class="info-label"><i data-lucide="user" style="width: 14px; height: 14px;"></i> Supervisor:</span>
-                            <span class="info-value" style="font-weight: 600;">${c.supervisor}</span>
-                        </div>
-                        <div class="taller-card-info-row">
-                            <span class="info-label"><i data-lucide="user-check" style="width: 14px; height: 14px;"></i> Inspector:</span>
-                            <span class="info-value">${c.inspector}</span>
-                        </div>
-                        <div class="taller-card-info-row">
-                            <span class="info-label"><i data-lucide="calendar" style="width: 14px; height: 14px;"></i> Reportado:</span>
-                            <span class="info-value font-mono">${dateFormatted}</span>
-                        </div>
-                        <div class="taller-card-info-row" style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-color);">
-                            <span class="info-label">Estado Actual:</span>
-                            <span class="badge ${statusMeta.badgeClass}">${statusMeta.text}</span>
-                        </div>
-                    </div>
-
-                    <div class="taller-card-footer">
-                        <div class="taller-card-evidences">
-                            <div class="photo-placeholder-wrapper" data-report-id="${c.reportId}" data-field="photoInspector" onclick="openLightboxOnDemand('${c.reportId}', 'photoInspector')" title="Ver Foto Inspector">
-                                <i data-lucide="user" style="width: 13px; height: 13px;"></i>
-                                <span>Insp.</span>
-                            </div>
-                            <div class="photo-placeholder-wrapper" data-report-id="${c.reportId}" data-field="photoContainer" onclick="openLightboxOnDemand('${c.reportId}', 'photoContainer')" title="Ver Foto Contenedor">
-                                <i data-lucide="wrench" style="width: 13px; height: 13px;"></i>
-                                <span>Taller</span>
-                            </div>
-                        </div>
-                        <div class="taller-card-actions">
-                            <button class="btn-icon" onclick="openDetailsModal('${c.reportId}')" title="Ver Historial y Bitácora Completa">
-                                <i data-lucide="eye" style="width: 16px; height: 16px;"></i>
-                            </button>
-                            <button class="btn btn-primary btn-sm" onclick="openRepairModal('${c.reportId}')" style="padding: 6px 12px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; background-color: var(--primary);">
-                                <i data-lucide="wrench" style="width: 13px; height: 13px;"></i>
-                                <span>Reparar</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        `;
-    }).join("");
-
-    if (window.lucide) window.lucide.createIcons();
-    lazyLoadTableThumbnails();
-};
-
-window.openRepairModal = function(reportId) {
-    const c = containers.find(item => item.reportId === reportId);
-    if (!c) return;
-
-    document.getElementById("repair-report-id").value = reportId;
-    document.getElementById("repair-modal-container-code").textContent = `${c.id} (${c.capacity})`;
-    
-    const typeMeta = TYPE_DICT[c.type] || { text: "Residuo", badgeClass: "" };
-    const badgeEl = document.getElementById("repair-modal-type-badge");
-    if (badgeEl) {
-        badgeEl.textContent = typeMeta.text;
-        badgeEl.className = `badge ${typeMeta.badgeClass}`;
-    }
-
-    const statusVal = c.statusAdmin === "listo" ? "listo" : "en-reparacion";
-    const radioBtn = document.querySelector(`input[name="repair_status"][value="${statusVal}"]`);
-    if (radioBtn) radioBtn.checked = true;
-
-    document.getElementById("repair-notes-text").value = "";
-    activeRepairPhotoBase64 = null;
-    
-    const imgPreviewContainer = document.getElementById("repair-photo-preview-container");
-    if (imgPreviewContainer) imgPreviewContainer.style.display = "none";
-    const photoLabel = document.getElementById("repair-photo-label");
-    if (photoLabel) photoLabel.textContent = "Tomar / Cargar Foto de Reparación";
-
-    const modal = document.getElementById("repair-action-modal");
-    if (modal) modal.classList.add("open");
-    if (window.lucide) window.lucide.createIcons();
 };
 
 window.downloadTableImage = function() {
@@ -2774,12 +2538,10 @@ window.switchUserRole = function(role, userObj = null) {
     const authText = document.getElementById("admin-auth-text");
 
     const btnStatusGeneral = document.getElementById("btn-status-general");
-    const btnModuloTaller = document.getElementById("btn-modulo-taller");
     const btnGestionUsuarios = document.getElementById("btn-gestion-usuarios");
     const btnDashboard = document.getElementById("btn-dashboard");
  
     const liStatus = btnStatusGeneral ? btnStatusGeneral.closest("li") : null;
-    const liTaller = btnModuloTaller ? btnModuloTaller.closest("li") : null;
     const liUsuarios = btnGestionUsuarios ? btnGestionUsuarios.closest("li") : null;
     const liDashboard = btnDashboard ? btnDashboard.closest("li") : null;
     const maintenanceCard = document.getElementById("dashboard-maintenance-card");
@@ -2790,7 +2552,6 @@ window.switchUserRole = function(role, userObj = null) {
  
     if (role === "admin") {
         if (liStatus) liStatus.style.display = "block";
-        if (liTaller) liTaller.style.display = "block";
         if (liUsuarios) liUsuarios.style.display = "block";
         if (liDashboard) liDashboard.style.display = "block";
         if (maintenanceCard) maintenanceCard.style.display = "block";
@@ -2809,63 +2570,32 @@ window.switchUserRole = function(role, userObj = null) {
         if (nameEl) nameEl.textContent = currentAuthUser ? currentAuthUser.fullName : "Coordinador General";
         if (roleEl) roleEl.textContent = "Administrador de Planta";
  
-    } else if (role === "taller") {
-        if (liStatus) liStatus.style.display = "none";
-        if (liTaller) liTaller.style.display = "block";
-        if (liUsuarios) liUsuarios.style.display = "none";
-        if (liDashboard) liDashboard.style.display = "none";
-        if (maintenanceCard) maintenanceCard.style.display = "none";
- 
-        if (authText) authText.textContent = "Cerrar Sesión";
-        if (authIcon) {
-            authIcon.setAttribute("data-lucide", "log-out");
-            authIcon.style.color = "var(--status-retained)";
-        }
-        if (authBtn) {
-            authBtn.style.borderColor = "var(--status-retained)";
-            authBtn.style.color = "var(--status-retained)";
-        }
- 
-        if (avatarEl) avatarEl.textContent = "TL";
-        if (nameEl) nameEl.textContent = currentAuthUser ? currentAuthUser.fullName : "Taller de Reparaciones";
-        if (roleEl) roleEl.textContent = "Área de Mantenimiento";
- 
-        // Si taller está en dashboard, sacarlo
-        const activeNavBtn = document.querySelector(".nav-btn.active");
-        if (activeNavBtn) {
-            const target = activeNavBtn.getAttribute("data-target");
-            if (target === "dashboard" || target === "gestion-usuarios" || target === "status-general") {
-                triggerSwitchView("modulo-taller");
-            }
-        }
- 
     } else {
         // Rol Guest / Público / Supervisor
         if (liStatus) liStatus.style.display = "block";
-        if (liTaller) liTaller.style.display = "none";
         if (liUsuarios) liUsuarios.style.display = "none";
         if (liDashboard) liDashboard.style.display = "none";
         if (maintenanceCard) maintenanceCard.style.display = "none";
  
-        if (authText) authText.textContent = "Acceso de Usuario";
+        if (authText) authText.textContent = currentAuthUser ? "Cerrar Sesión" : "Acceso de Usuario";
         if (authIcon) {
-            authIcon.setAttribute("data-lucide", "shield-check");
-            authIcon.style.color = "var(--text-secondary)";
+            authIcon.setAttribute("data-lucide", currentAuthUser ? "log-out" : "shield-check");
+            authIcon.style.color = currentAuthUser ? "var(--status-transit)" : "var(--text-secondary)";
         }
         if (authBtn) {
-            authBtn.style.borderColor = "var(--border-color)";
-            authBtn.style.color = "var(--text-secondary)";
+            authBtn.style.borderColor = currentAuthUser ? "var(--status-transit)" : "var(--border-color)";
+            authBtn.style.color = currentAuthUser ? "var(--status-transit)" : "var(--text-secondary)";
         }
  
         if (avatarEl) avatarEl.textContent = "SP";
-        if (nameEl) nameEl.textContent = "Supervisor de Turno";
+        if (nameEl) nameEl.textContent = currentAuthUser ? currentAuthUser.fullName : "Supervisor de Turno";
         if (roleEl) roleEl.textContent = "Control de Planta";
  
-        // Si estaba en una vista privilegiada (como taller, usuarios o dashboard), devolverlo a reporte
+        // Si estaba en una vista privilegiada (usuarios o dashboard), devolverlo a reporte
         const activeNavBtn = document.querySelector(".nav-btn.active");
         if (activeNavBtn) {
             const target = activeNavBtn.getAttribute("data-target");
-            if (target === "gestion-usuarios" || target === "modulo-taller" || target === "dashboard") {
+            if (target === "gestion-usuarios" || target === "dashboard") {
                 triggerSwitchView("reporte-contenedor");
             }
         }
@@ -2955,7 +2685,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const btnAdminAuth = document.getElementById("btn-admin-auth");
     if (btnAdminAuth) {
         btnAdminAuth.addEventListener("click", () => {
-            if (currentUserRole === "admin" || currentUserRole === "taller") {
+            if (currentAuthUser || currentUserRole === "admin") {
                 logoutUser();
             } else {
                 const modal = document.getElementById("admin-login-modal");
@@ -3004,12 +2734,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (foundUser) {
                 switchUserRole(foundUser.role, foundUser);
                 closeAdminModal();
-                showToast(`Bienvenido ${foundUser.fullName}. Sesión iniciada como ${foundUser.role === 'admin' ? 'Administrador' : 'Área de Reparaciones'}.`, "success");
-                if (foundUser.role === "admin") {
-                    triggerSwitchView("status-general");
-                } else if (foundUser.role === "taller") {
-                    triggerSwitchView("modulo-taller");
-                }
+                showToast(`Bienvenido ${foundUser.fullName}. Sesión iniciada como ${foundUser.role === 'admin' ? 'Administrador' : 'Supervisor de Planta'}.`, "success");
+                triggerSwitchView("status-general");
             } else {
                 if (errorMsg) errorMsg.style.display = "block";
             }
@@ -3091,109 +2817,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
     }
 
-    // Modal de Reparaciones (Taller)
-    const closeRepairModal = () => {
-        const modal = document.getElementById("repair-action-modal");
-        if (modal) modal.classList.remove("open");
-    };
-
-    const btnCloseRepair = document.getElementById("btn-close-repair-modal");
-    const btnCloseRepairFooter = document.getElementById("btn-close-repair-modal-footer");
-    const repairModalEl = document.getElementById("repair-action-modal");
-
-    if (btnCloseRepair) btnCloseRepair.addEventListener("click", closeRepairModal);
-    if (btnCloseRepairFooter) btnCloseRepairFooter.addEventListener("click", closeRepairModal);
-    if (repairModalEl) {
-        repairModalEl.addEventListener("click", (e) => {
-            if (e.target.id === "repair-action-modal") closeRepairModal();
-        });
-    }
-
-    // Cargar Foto en Reparación
-    const btnTriggerRepairPhoto = document.getElementById("btn-trigger-repair-photo");
-    const inputRepairPhoto = document.getElementById("repair-photo-input");
-    if (btnTriggerRepairPhoto && inputRepairPhoto) {
-        btnTriggerRepairPhoto.addEventListener("click", () => inputRepairPhoto.click());
-        inputRepairPhoto.addEventListener("change", async (e) => {
-            const file = e.target.files[0];
-            if (file) {
-                const base64 = await compressImage(file);
-                activeRepairPhotoBase64 = base64;
-                const imgPreview = document.getElementById("repair-photo-img-preview");
-                const previewContainer = document.getElementById("repair-photo-preview-container");
-                const photoLabel = document.getElementById("repair-photo-label");
-
-                if (imgPreview && previewContainer) {
-                    imgPreview.src = base64;
-                    previewContainer.style.display = "block";
-                }
-                if (photoLabel) photoLabel.textContent = "Foto Adjunta ✓ (Cambiar)";
-            }
-        });
-    }
-
-    // Formulario Guardar Reparación
-    const formRepairAction = document.getElementById("repair-action-form");
-    if (formRepairAction) {
-        formRepairAction.addEventListener("submit", (e) => {
-            e.preventDefault();
-            const reportId = document.getElementById("repair-report-id").value;
-            const newStatus = document.querySelector('input[name="repair_status"]:checked').value;
-            const notes = document.getElementById("repair-notes-text").value.trim();
-
-            const idx = containers.findIndex(c => c.reportId === reportId);
-            if (idx > -1) {
-                containers[idx].statusAdmin = newStatus;
-                if (activeRepairPhotoBase64) {
-                    containers[idx].photoContainer = activeRepairPhotoBase64;
-                }
-
-                const timestamp = new Date().toISOString();
-                const userName = currentAuthUser ? currentAuthUser.fullName : "Área de Reparaciones";
-                containers[idx].history.push({
-                    timestamp: timestamp,
-                    status: newStatus,
-                    notes: `Trabajo técnico finalizado en Taller por [${userName}]: ${notes}`
-                });
-
-                saveData();
-                closeRepairModal();
-                renderTallerModule();
-                updateDashboardMetrics();
-
-                // Compilar reporte formateado para WhatsApp de Taller
-                const c = containers[idx];
-                const typeMeta = TYPE_DICT[c.type] || { text: "Residuo" };
-                const statusLabel = newStatus === "listo" ? "Listo (Reparación Finalizada)" : "En Proceso de Reparación";
-                const dateFormatted = new Date().toLocaleDateString("es-MX", { day: "2-digit", month: "2-digit", year: "numeric" });
-
-                const waText = `🛠️ *REPORTE DE REPARACIÓN Y MANTENIMIENTO - TALLER*
-
-📦 *Contenedor:* ${c.id}
-• Tipo: ${typeMeta.text}
-• Capacidad: ${c.capacity}
-• Estado Técnico: ${statusLabel}
-• Técnico Responsable: ${userName}
-• Detalles de Trabajo: ${notes}
-• Fecha de Trabajo: ${dateFormatted}
-
-*Petroaseo S.A. - Área de Mantenimiento y Taller*`;
-
-                const waTextArea = document.getElementById("whatsapp-text-area");
-                if (waTextArea) {
-                    waTextArea.value = waText.trim();
-                }
-
-                const waModal = document.getElementById("whatsapp-modal");
-                if (waModal) {
-                    waModal.classList.add("open");
-                }
-
-                showToast(`Reparación registrada para contenedor ${c.id}. Copie el reporte para WhatsApp.`, "success");
-            }
-        });
-    }
-
     // Formulario Presentar Contenedor (Supervisor)
     const btnCloseSupervisorPresent = document.getElementById("btn-close-supervisor-present");
     const btnCancelSupervisorPresent = document.getElementById("btn-cancel-supervisor-present");
@@ -3253,18 +2876,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                 renderMonitoringPanel();
                 renderHistoryTable();
                 updateDashboardMetrics();
-                if (typeof renderTallerModule === "function") renderTallerModule();
 
                 showToast(`Contenedor ${containers[idx].id} presentado en poza y culminado con éxito.`, "success");
             }
-        });
-    }
-
-    // Búsqueda en vivo en Taller
-    const searchTallerInput = document.getElementById("search-taller-input");
-    if (searchTallerInput) {
-        searchTallerInput.addEventListener("input", () => {
-            renderTallerModule();
         });
     }
 
@@ -3408,7 +3022,6 @@ document.addEventListener("DOMContentLoaded", async () => {
                 updateDashboardMetrics();
                 renderMonitoringPanel();
                 renderHistoryTable();
-                if (typeof renderTallerModule === "function") renderTallerModule();
                 if (typeof window.renderDashboard === "function") window.renderDashboard();
 
             } catch (err) {
@@ -3476,7 +3089,6 @@ document.addEventListener("DOMContentLoaded", async () => {
             window.closeEditCodeModal();
             renderMonitoringPanel();
             renderHistoryTable();
-            if (typeof renderTallerModule === "function") renderTallerModule();
             if (typeof window.renderDashboard === "function") window.renderDashboard();
             showToast(`Código actualizado de ${prevId} a ${parsed.id}.`, "success");
         });
@@ -3520,20 +3132,4 @@ window.openEditCodeModal = function(reportId) {
 window.closeEditCodeModal = function() {
     const modal = document.getElementById("edit-code-modal");
     if (modal) modal.classList.remove("open");
-};
-
-window.appendQuickTag = function(text) {
-    const textarea = document.getElementById("repair-notes-text");
-    if (!textarea) return;
-    
-    let currentVal = textarea.value.trim();
-    if (currentVal === "") {
-        textarea.value = text + ".";
-    } else {
-        if (currentVal.endsWith(".")) {
-            currentVal = currentVal.slice(0, -1);
-        }
-        textarea.value = currentVal + ", " + text.toLowerCase() + ".";
-    }
-    textarea.focus();
 };
