@@ -1645,7 +1645,7 @@ function validateForm() {
     let isValid = validateHeader();
     
     // Validar Contenedores del Lote
-    const containerRegex = /^(A|B|C|D|A[1-6]|B[1-3]|D[1-3])-([1-9]|[12][0-9]|3[0-5])$/i;
+    const containerRegex = /^(A|B|C|D|A[1-6]|B[1-3]|D[1-3])-([1-9]|[1-9][0-9]|100)$/i;
     const usedIdsInBatch = new Set();
     
     currentBatch.forEach((item, i) => {
@@ -1667,7 +1667,7 @@ function validateForm() {
             isValid = false;
         } else if (!containerRegex.test(rawId)) {
             grpId.classList.add("invalid");
-            errId.textContent = "Formato inválido (Ej: A1-5, B-20) con número del 1 al 35.";
+            errId.textContent = "Formato inválido (Ej: A1-5, B-20) con número del 1 al 100.";
             errId.style.display = "block";
             isValid = false;
         }
@@ -2533,10 +2533,9 @@ window.openRepairModal = function(reportId) {
         badgeEl.className = `badge ${typeMeta.badgeClass}`;
     }
 
-    const selectStatus = document.getElementById("repair-status-select");
-    if (selectStatus) {
-        selectStatus.value = c.statusAdmin === "listo" ? "listo" : "en-reparacion";
-    }
+    const statusVal = c.statusAdmin === "listo" ? "listo" : "en-reparacion";
+    const radioBtn = document.querySelector(`input[name="repair_status"][value="${statusVal}"]`);
+    if (radioBtn) radioBtn.checked = true;
 
     document.getElementById("repair-notes-text").value = "";
     activeRepairPhotoBase64 = null;
@@ -3094,7 +3093,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         formRepairAction.addEventListener("submit", (e) => {
             e.preventDefault();
             const reportId = document.getElementById("repair-report-id").value;
-            const newStatus = document.getElementById("repair-status-select").value;
+            const newStatus = document.querySelector('input[name="repair_status"]:checked').value;
             const notes = document.getElementById("repair-notes-text").value.trim();
 
             const idx = containers.findIndex(c => c.reportId === reportId);
@@ -3378,3 +3377,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     updateDashboardMetrics();
     lucide.createIcons();
 });
+
+window.appendQuickTag = function(text) {
+    const textarea = document.getElementById("repair-notes-text");
+    if (!textarea) return;
+    
+    let currentVal = textarea.value.trim();
+    if (currentVal === "") {
+        textarea.value = text + ".";
+    } else {
+        if (currentVal.endsWith(".")) {
+            currentVal = currentVal.slice(0, -1);
+        }
+        textarea.value = currentVal + ", " + text.toLowerCase() + ".";
+    }
+    textarea.focus();
+};

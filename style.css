@@ -3218,3 +3218,132 @@ button, input, select, textarea {
     cursor: not-allowed !important;
     opacity: 0.5;
 }
+
+/* ==========================================================================
+   MODAL DE REPARACIÓN (CONTROL SEGMENTADO Y ACCIONES RÁPIDAS)
+   ========================================================================== */
+
+.repair-status-segmented-control {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.segmented-option {
+    position: relative;
+    cursor: pointer;
+    display: block;
+    margin: 0;
+}
+
+.segmented-option input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.segmented-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 14px 12px;
+    border-radius: var(--border-radius-md);
+    border: 2px solid var(--border-color);
+    background-color: var(--bg-main);
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+    transition: var(--transition-smooth);
+    user-select: none;
+}
+
+.segmented-card svg,
+.segmented-card i {
+    width: 22px;
+    height: 22px;
+    transition: var(--transition-smooth);
+}
+
+.segmented-option:hover .segmented-card {
+    border-color: var(--border-color-hover);
+    background-color: var(--bg-card);
+}
+
+/* Estado: En Reparación (Naranja) */
+.segmented-option.val-en-reparacion input[type="radio"]:checked + .segmented-card {
+    border-color: #ea580c;
+    background-color: rgba(234, 88, 12, 0.1);
+    color: #c2410c;
+    box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.18);
+}
+
+/* Estado: Listo / Reparado (Verde) */
+.segmented-option.val-listo input[type="radio"]:checked + .segmented-card {
+    border-color: var(--status-transit);
+    background-color: var(--status-transit-bg);
+    color: #15803d;
+    box-shadow: 0 0 0 3px var(--status-transit-glow);
+}
+
+#repair-notes-text {
+    background-color: var(--bg-card);
+    border: 1.5px solid var(--border-color);
+    border-radius: var(--border-radius-md);
+    color: var(--text-primary);
+    font-size: 13.5px;
+    line-height: 1.5;
+    transition: var(--transition-smooth);
+}
+
+#repair-notes-text:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-glow);
+}
+
+.quick-tags-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.quick-tag-btn {
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background-color: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: var(--transition-smooth);
+    line-height: 1.2;
+}
+
+.quick-tag-btn:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+    background-color: var(--primary-glow);
+}
+
+.quick-tag-btn:active {
+    transform: scale(0.96);
+}
+
+@media (max-width: 480px) {
+    .repair-status-segmented-control {
+        gap: 8px;
+    }
+
+    .segmented-card {
+        padding: 12px 8px;
+        font-size: 12px;
+    }
+
+    .quick-tag-btn {
+        padding: 7px 12px;
+        font-size: 12px;
+    }
+}

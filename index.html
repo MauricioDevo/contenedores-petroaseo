@@ -793,16 +793,41 @@
                     </div>
 
                     <div class="form-group mb-3">
-                        <label for="repair-status-select" style="font-size: 13px; font-weight: 500; color: var(--text-secondary);">Nuevo Estado Técnico *</label>
-                        <select id="repair-status-select" required style="width: 100%;">
-                            <option value="en-reparacion">En proceso de reparación (Naranja)</option>
-                            <option value="listo">Reparación Finalizada / Listo (Verde)</option>
-                        </select>
+                        <label style="font-size: 13px; font-weight: 600; color: var(--text-primary); display: block; margin-bottom: 8px;">Nuevo Estado Técnico *</label>
+                        <div class="repair-status-segmented-control">
+                            <label class="segmented-option val-en-reparacion">
+                                <input type="radio" name="repair_status" value="en-reparacion" required checked>
+                                <div class="segmented-card">
+                                    <i data-lucide="wrench"></i>
+                                    <span>En Reparación</span>
+                                </div>
+                            </label>
+                            <label class="segmented-option val-listo">
+                                <input type="radio" name="repair_status" value="listo" required>
+                                <div class="segmented-card">
+                                    <i data-lucide="check-circle-2"></i>
+                                    <span>Listo / Reparado</span>
+                                </div>
+                            </label>
+                        </div>
                     </div>
 
-                    <div class="form-group mb-3">
-                        <label for="repair-notes-text" style="font-size: 13px; font-weight: 500; color: var(--text-secondary);">Detalle Técnico de Trabajo Realizado *</label>
+                    <div class="form-group mb-3" style="border-top: 1px solid var(--border-color); padding-top: 16px; margin-top: 16px;">
+                        <label for="repair-notes-text" style="font-size: 13px; font-weight: 600; color: var(--text-primary); display: block; margin-bottom: 8px;">Detalle Técnico de Trabajo Realizado *</label>
                         <textarea id="repair-notes-text" placeholder="Ej. Se cambió la rueda izquierda, soldado de bisagras y lubricado de eje." required style="width: 100%; height: 80px; resize: none; padding: 10px;"></textarea>
+                        
+                        <div style="margin-top: 8px;">
+                            <span style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 6px;">Acciones rápidas (Toque para agregar):</span>
+                            <div class="quick-tags-container">
+                                <button type="button" class="quick-tag-btn" onclick="appendQuickTag('Cambio de ruedas')">Cambio de ruedas</button>
+                                <button type="button" class="quick-tag-btn" onclick="appendQuickTag('Soldadura de bisagras')">Soldadura de bisagras</button>
+                                <button type="button" class="quick-tag-btn" onclick="appendQuickTag('Lubricación de ejes')">Lubricación de ejes</button>
+                                <button type="button" class="quick-tag-btn" onclick="appendQuickTag('Pintura y retoque')">Pintura y retoque</button>
+                                <button type="button" class="quick-tag-btn" onclick="appendQuickTag('Lavado y desinfección')">Lavado y desinfección</button>
+                                <button type="button" class="quick-tag-btn" onclick="appendQuickTag('Tapa reparada')">Tapa reparada</button>
+                                <button type="button" class="quick-tag-btn" onclick="appendQuickTag('Cambio de pasadores')">Cambio de pasadores</button>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="form-group">
